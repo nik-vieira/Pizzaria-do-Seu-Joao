@@ -19,7 +19,31 @@
       <h2>Carrinho</h2>
       <p id="carrinho-vazio">Seu carrinho está vazio.</p>
       <ul id="itens-carrinho"></ul>
+
+      <h2>Finalizar pedido</h2>
+      <div id="erros" class="erros" role="alert"></div>
+
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" autocomplete="off">
+
+      <label for="telefone">Telefone (com DDD)</label>
+      <input type="tel" id="telefone" placeholder="85999999999" autocomplete="off">
+
+      <fieldset>
+        <legend>Como você quer receber?</legend>
+        <label><input type="radio" name="tipo" value="retirada" checked> Retirada</label>
+        <label><input type="radio" name="tipo" value="entrega"> Entrega</label>
+      </fieldset>
+
+      <div id="campo-endereco" style="display: none;">
+        <label for="endereco">Endereço</label>
+        <input type="text" id="endereco" autocomplete="off">
+      </div>
+
+      <p>Taxa de entrega: <span id="taxa">R$ 0,00</span></p>
       <p class="total">Total: <span id="total">R$ 0,00</span></p>
+
+      <button id="btn-enviar">Enviar pedido pelo WhatsApp</button>
     </section>
   </main>
 

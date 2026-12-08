@@ -42,3 +42,43 @@ body {
   font-size: 1.2em;
   font-weight: bold;
 }
+
+label {
+  display: block;
+  margin-top: 10px;
+  font-weight: bold;
+}
+
+section input[type="text"],
+section input[type="tel"] {
+  width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+fieldset {
+  margin-top: 12px;
+}
+
+fieldset label {
+  display: inline-block;
+  margin-right: 12px;
+  font-weight: normal;
+}
+
+.erros {
+  color: #b00020;
+}
+
+.erros:not(:empty) {
+  border: 1px solid #b00020;
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+#btn-enviar {
+  margin-top: 12px;
+  padding: 10px 16px;
+  font-size: 1em;
+}

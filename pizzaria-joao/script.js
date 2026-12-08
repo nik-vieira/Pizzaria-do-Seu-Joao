@@ -1,4 +1,3 @@
-// ---------- DADOS ----------
 // Preços em centavos (inteiros). Um sabor está esgotado para testar.
 const sabores = [
   { id: 1, nome: 'Calabresa', disponivel: true,
@@ -12,6 +11,8 @@ const sabores = [
 ];
 
 const TAMANHOS = ['P', 'M', 'G'];
+const TAXA_ENTREGA = 500;          // R$ 5,00, em centavos
+const NUMERO_DA_PIZZARIA = '85999999999';
 
 // Cada item: { saborId, tamanho, quantidade }
 let carrinho = [];
@@ -26,13 +27,16 @@ function buscarSabor(id) {
   return sabores.find(function (s) { return s.id === id; });
 }
 
-// Soma (preço × quantidade) de cada item. Não mexe na tela.
-function calcularTotal() {
+// Soma (preço × quantidade) de cada item.
+function calcularTotal(itens, tipo) {
   let total = 0;
-  carrinho.forEach(function (item) {
+  itens.forEach(function (item) {
     const sabor = buscarSabor(item.saborId);
     total += sabor.precos[item.tamanho] * item.quantidade;
   });
+  if (tipo === 'entrega') {
+    total += TAXA_ENTREGA;
+  }
   return total;
 }
 
@@ -146,7 +150,116 @@ function mostrarCarrinho() {
 
   document.getElementById('total').textContent = formatarReais(calcularTotal());
 }
+// ---------- FORMULÁRIO ----------
+function tipoSelecionado() {
+  return document.querySelector('input[name="tipo"]:checked').value;
+}
 
+// Deixa só dígitos e garante o prefixo 55
+function normalizarTelefone(texto) {
+  let digitos = texto.replace(/\D/g, '');
+  if (!digitos.startsWith('55')) {
+    digitos = '55' + digitos;
+  }
+  return digitos;
+}
+
+// Devolve uma lista de mensagens de erro (vazia = tudo certo)
+function validarPedido(dados) {
+  const erros = [];
+
+  if (carrinho.length === 0) {
+    erros.push('O carrinho está vazio. Adicione pelo menos uma pizza.');
+  }
+  if (dados.nome.trim() === '') {
+    erros.push('Informe seu nome.');
+  }
+
+  const digitos = dados.telefone.replace(/\D/g, '');
+  if (digitos === '') {
+    erros.push('Informe seu telefone.');
+  } else if (digitos.length < 10 || digitos.length > 11) {
+    erros.push('Telefone inválido. Use DDD + número (10 ou 11 dígitos).');
+  }
+
+  if (dados.tipo === 'entrega' && dados.endereco.trim() === '') {
+    erros.push('Informe o endereço para entrega.');
+  }
+
+  return erros;
+}
+
+function montarMensagem(dados, total) {
+  let texto = 'Novo pedido - Pizzaria do Seu João\n\n';
+  texto += 'Cliente: ' + dados.nome.trim() + '\n';
+  texto += 'Telefone: ' + dados.telefone + '\n';
+  texto += 'Tipo: ' + (dados.tipo === 'entrega' ? 'Entrega' : 'Retirada') + '\n';
+  if (dados.tipo === 'entrega') {
+    texto += 'Endereço: ' + dados.endereco.trim() + '\n';
+  }
+
+  texto += '\nItens:\n';
+  carrinho.forEach(function (item) {
+    const sabor = buscarSabor(item.saborId);
+    const subtotal = sabor.precos[item.tamanho] * item.quantidade;
+    texto += '- ' + item.quantidade + 'x ' + sabor.nome + ' (' + item.tamanho + '): '
+      + formatarReais(subtotal) + '\n';
+  });
+
+  if (dados.tipo === 'entrega') {
+    texto += '\nTaxa de entrega: ' + formatarReais(TAXA_ENTREGA);
+  }
+  texto += '\nTotal: ' + formatarReais(total);
+  return texto;
+}
+
+function mostrarErros(erros) {
+  const caixa = document.getElementById('erros');
+  caixa.innerHTML = '';
+  erros.forEach(function (mensagem) {
+    const p = document.createElement('p');
+    p.textContent = mensagem;
+    caixa.appendChild(p);
+  });
+}
+
+function atualizarResumo() {
+  const tipo = tipoSelecionado();
+  document.getElementById('campo-endereco').style.display =
+    tipo === 'entrega' ? 'block' : 'none';
+  document.getElementById('taxa').textContent =
+    formatarReais(tipo === 'entrega' ? TAXA_ENTREGA : 0);
+  document.getElementById('total').textContent =
+    formatarReais(calcularTotal(carrinho, tipo));
+}
+
+function enviarPedido() {
+  const dados = {
+    nome: document.getElementById('nome').value,
+    telefone: document.getElementById('telefone').value,
+    tipo: tipoSelecionado(),
+    endereco: document.getElementById('endereco').value,
+  };
+
+  const erros = validarPedido(dados);
+  mostrarErros(erros);
+  if (erros.length > 0) {
+    return;
+  }
+
+  dados.telefone = normalizarTelefone(dados.telefone);
+  const total = calcularTotal(carrinho, dados.tipo);
+  const mensagem = montarMensagem(dados, total);
+
+  const link = `https://wa.me/55${NUMERO_DA_PIZZARIA}?text=${encodeURIComponent(mensagem)}`;
+  window.open(link, '_blank');
+}
 // ---------- INÍCIO ----------
+// ---------- INÍCIO ----------
+document.querySelectorAll('input[name="tipo"]').forEach(function (radio) {
+  radio.addEventListener('change', atualizarResumo);
+});
+document.getElementById('btn-enviar').addEventListener('click', enviarPedido);
+
 mostrarCardapio();
 mostrarCarrinho();
