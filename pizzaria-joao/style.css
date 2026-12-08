@@ -1,0 +1,44 @@
+body {
+  font-family: Arial, sans-serif;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+#cardapio {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.card.esgotado {
+  background: #eee;
+  color: #888;
+}
+
+.aviso-esgotado {
+  font-weight: bold;
+  color: #b00020;
+}
+
+.card select,
+.card input,
+.card button {
+  display: block;
+  margin-top: 8px;
+}
+
+#itens-carrinho li {
+  margin-bottom: 8px;
+}
+
+.total {
+  font-size: 1.2em;
+  font-weight: bold;
+}
