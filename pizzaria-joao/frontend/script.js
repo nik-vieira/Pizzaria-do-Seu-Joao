@@ -1,24 +1,24 @@
-// Preços em centavos (inteiros). Um sabor está esgotado para testar.
-const sabores = [
-  { id: 1, nome: 'Calabresa', disponivel: true,
-    precos: { P: 3000, M: 4000, G: 5000 } },
-  { id: 2, nome: 'Mussarela', disponivel: true,
-    precos: { P: 2500, M: 3500, G: 4500 } },
-  { id: 3, nome: 'Portuguesa', disponivel: true,
-    precos: { P: 3200, M: 4200, G: 5200 } },
-  { id: 4, nome: 'Frango com catupiry', disponivel: false,
-    precos: { P: 3200, M: 4200, G: 5200 } },
-];
+let sabores = [];
 
 const TAMANHOS = ['P', 'M', 'G'];
-const TAXA_ENTREGA = 500;          // R$ 5,00, em centavos
+const TAXA_ENTREGA = 500;
 const NUMERO_DA_PIZZARIA = '85999999999';
 
-// Cada item: { saborId, tamanho, quantidade }
 let carrinho = [];
+async function carregarSabores() {
+  try {
+    const resposta = await fetch('/api/sabores');
+    if (!resposta.ok) {
+      throw new Error('Status ' + resposta.status);
+    }
+    sabores = await resposta.json();
+    mostrarCardapio();
+  } catch (erro) {
+    document.getElementById('cardapio').textContent =
+      'Não foi possível carregar o cardápio. Tente novamente.';
+  }
+}
 
-// ---------- FUNÇÕES AUXILIARES ----------
-// 3000 vira "R$ 30,00"
 function formatarReais(centavos) {
   return 'R$ ' + (centavos / 100).toFixed(2).replace('.', ',');
 }
@@ -27,7 +27,6 @@ function buscarSabor(id) {
   return sabores.find(function (s) { return s.id === id; });
 }
 
-// Soma (preço × quantidade) de cada item.
 function calcularTotal(itens, tipo) {
   let total = 0;
   itens.forEach(function (item) {
@@ -233,13 +232,52 @@ function atualizarResumo() {
     formatarReais(calcularTotal(carrinho, tipo));
 }
 
-function enviarPedido() {
+async function enviarPedido() {
   const dados = {
     nome: document.getElementById('nome').value,
     telefone: document.getElementById('telefone').value,
     tipo: tipoSelecionado(),
     endereco: document.getElementById('endereco').value,
   };
+
+  // A validação no front continua: dá resposta rápida ao usuário
+  const erros = validarPedido(dados);
+  mostrarErros(erros);
+  if (erros.length > 0) {
+    return;
+  }
+
+  // O servidor valida e recalcula tudo de novo
+  const corpo = {
+    nome: dados.nome,
+    telefone: dados.telefone,   // sem o 55: o servidor acrescenta
+    tipo: dados.tipo,
+    endereco: dados.endereco,
+    itens: carrinho,
+  };
+
+  try {
+    const resposta = await fetch('/api/pedidos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      mostrarErros(resultado.erros || [resultado.erro]);
+      return;
+    }
+
+    // Usa o total que o SERVIDOR calculou
+    dados.telefone = normalizarTelefone(dados.telefone);
+    const mensagem = montarMensagem(dados, resultado.total);
+    const link = `https://wa.me/55${NUMERO_DA_PIZZARIA}?text=${encodeURIComponent(mensagem)}`;
+    window.open(link, '_blank');
+  } catch (erro) {
+    mostrarErros(['Não foi possível falar com o servidor. Tente novamente.']);
+  }
+}
 
   const erros = validarPedido(dados);
   mostrarErros(erros);
@@ -253,13 +291,12 @@ function enviarPedido() {
 
   const link = `https://wa.me/55${NUMERO_DA_PIZZARIA}?text=${encodeURIComponent(mensagem)}`;
   window.open(link, '_blank');
-}
-// ---------- INÍCIO ----------
+
 // ---------- INÍCIO ----------
 document.querySelectorAll('input[name="tipo"]').forEach(function (radio) {
   radio.addEventListener('change', atualizarResumo);
 });
 document.getElementById('btn-enviar').addEventListener('click', enviarPedido);
 
-mostrarCardapio();
+carregarSabores();   // antes era mostrarCardapio()
 mostrarCarrinho();
