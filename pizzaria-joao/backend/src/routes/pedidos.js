@@ -1,12 +1,12 @@
 const express = require('express');
-const { calcularTotal, ErroPedido, TAMANHOS } = require('../services/calcularTotal');
+const { resolverItens, calcularTotal, ErroPedido, TAMANHOS }
+  = require('../services/calcularTotal');
+const { listarSabores } = require('../data/sabores');
+const { buscarTaxaEntrega } = require('../data/configuracoes');
+const { criarPedido } = require('../data/pedidos');
 
 const router = express.Router();
-
 const TIPOS = ['retirada', 'entrega'];
-const pedidos = [];   // em memória: some quando o servidor reinicia (V4 resolve)
-let proximoId = 1;
-
 // Devolve uma lista de erros de formato (lista vazia = ok)
 function validarCorpo(corpo) {
   const erros = [];
@@ -47,8 +47,7 @@ function validarCorpo(corpo) {
   return erros;
 }
 
-// POST /api/pedidos
-router.post('/', function (req, res) {
+router.post('/', async function (req, res, next) {
   const corpo = req.body || {};
 
   const erros = validarCorpo(corpo);
@@ -57,29 +56,36 @@ router.post('/', function (req, res) {
   }
 
   try {
-    // Note: corpo.total (se vier) é IGNORADO. O servidor recalcula.
-    const total = calcularTotal(corpo.itens, corpo.tipo);
+    // Preços e taxa vêm do BANCO. Qualquer total enviado pelo cliente é ignorado.
+    const catalogo = await listarSabores();
+    const taxaEntrega = await buscarTaxaEntrega();
 
-    const pedido = {
-      id: proximoId++,
+    const itens = resolverItens(corpo.itens, catalogo);
+    const total = calcularTotal(itens, corpo.tipo, taxaEntrega);
+    const taxa = corpo.tipo === 'entrega' ? taxaEntrega : 0;
+
+    const pedidoId = await criarPedido({
       nome: corpo.nome.trim(),
       telefone: '55' + String(corpo.telefone).replace(/\D/g, ''),
       tipo: corpo.tipo,
       endereco: corpo.tipo === 'entrega' ? corpo.endereco.trim() : null,
-      itens: corpo.itens.map(function (i) {
-        return { saborId: i.saborId, tamanho: i.tamanho, quantidade: i.quantidade };
-      }),
+      taxa: taxa,
+      total: total,
+    }, itens);
+
+    return res.status(201).json({
+      id: pedidoId,
+      tipo: corpo.tipo,
+      itens: itens,
+      taxa: taxa,
       total: total,
       status: 'novo',
-    };
-    pedidos.push(pedido);
-
-    return res.status(201).json(pedido);
+    });
   } catch (erro) {
     if (erro instanceof ErroPedido) {
       return res.status(erro.status).json({ erro: erro.message });
     }
-    throw erro; // erro inesperado: deixa o Express tratar (500)
+    next(erro);
   }
 });
 

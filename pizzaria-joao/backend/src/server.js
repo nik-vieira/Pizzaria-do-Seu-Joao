@@ -4,6 +4,15 @@ const express = require('express');
 const sabores = require('./routes/sabores');
 const pedidos = require('./routes/pedidos');
 
+const pool = require('./data/db');
+
+pool.query('SELECT 1')
+  .then(function () { console.log('Banco conectado.'); })
+  .catch(function (erro) {
+    console.error('Falha ao conectar no banco:', erro.message);
+    process.exit(1);
+  });
+
 const app = express();
 
 app.use(express.json());                       // lê o corpo JSON da requisição
